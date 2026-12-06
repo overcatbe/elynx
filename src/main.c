@@ -69,6 +69,29 @@ show_message(VOID)
 	FreePool(text);
 }
 
+/*
+ * ElynxPending still set = the last boot never reached the point where the
+ * system deletes it.  Then the fallback becomes the default for this start
+ * (the prompt and countdown stay, so another choice is still possible).
+ */
+static VOID
+check_last_boot(VOID)
+{
+	static CHAR16 last[EL_LABEL_MAX];
+	const CHAR16 *fb;
+
+	if (!el_pending_get(last, EL_LABEL_MAX))
+		return;
+	fb = el_conf_fallback(conf, last);
+	if (!fb[0] || el_conf_find(conf, fb) < 0) {
+		Print(L"The last boot of \"%s\" did not finish (no fallback set).\n", last);
+		el_pending_clear();
+		return;
+	}
+	Print(L"The last boot of \"%s\" did not finish: falling back to \"%s\".\n", last, fb);
+	el_cpy(conf->deflabel, EL_LABEL_MAX, fb);
+}
+
 /* called by gnu-efi's crt0 with the SysV convention (rdi, rsi): no EFIAPI */
 EFI_STATUS
 efi_main(EFI_HANDLE self, EFI_SYSTEM_TABLE *systab)
@@ -105,6 +128,7 @@ efi_main(EFI_HANDLE self, EFI_SYSTEM_TABLE *systab)
 	}
 	for (i = 0; i < conf->nwarn; i++)
 		Print(L"config: %s\n", conf->warn[i]);
+	check_last_boot();
 	show_message();
 
 	for (;;) {
@@ -138,7 +162,11 @@ efi_main(EFI_HANDLE self, EFI_SYSTEM_TABLE *systab)
 			Print(L"Command line too long\n");
 			continue;
 		}
+		/* remember what we boot: if it never finishes, the next start knows */
+		if (el_conf_fallback(conf, idx >= 0 ? conf->img[idx].label : fname)[0])
+			el_pending_set(idx >= 0 ? conf->img[idx].label : fname);
 		el_boot(self, kpath, ipath, cmd);
-		/* only here when it failed: back to the prompt */
+		/* only here when it failed inside elynx: not a hang, forget it */
+		el_pending_clear();
 	}
 }

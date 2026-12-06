@@ -13,11 +13,29 @@ The kernel then does the rest itself, so new kernels need nothing new here.
 ## Config
 `elynx.conf` beside the `.efi` is read first, else an existing `elilo.conf`.
 Keys: `image label initrd append root read-only literal description default
-prompt delay timeout message` (global or per image).
+fallback prompt delay timeout message` (global or per image).
 `chooser verbose debug legacy-free text-mode noedd30` are accepted and ignored.
 
 Kernel command line (the order ELILO used, so nothing looks different):
 `BOOT_IMAGE=<kernel>  <append> root=<root> ro <words typed at the prompt>`
+
+## Fallback
+`fallback=<label>` (global, or per image: the image's own wins) turns it on.
+Before each boot elynx writes the EFI variable `ElynxPending` (the label it
+boots). The system deletes it once it is fully up. If it is still there at
+the next start, the last boot never finished: elynx says so and makes the
+fallback the default (prompt and countdown stay). A boot that fails inside
+elynx (file missing) is not counted. The watchdog is armed (5 minutes) just
+before the hand-over, so a hang while the firmware is in charge resets.
+Without `fallback=` nothing is written to NVRAM.
+
+Put `fallback=` in `elynx.conf`, never in an `elilo.conf` that ELILO still
+reads: ELILO stops at keys it does not know.
+
+The system side, last line of `/etc/rc.d/rc.local` (Slackware):
+
+    V=/sys/firmware/efi/efivars/ElynxPending-ca97568a-c864-4723-bbf1-86075c08c311
+    [ -e $V ] && chattr -i $V && rm -f $V
 
 ## Prompt
 Enter boots the default, a label boots that entry, extra words are added to

@@ -13,7 +13,8 @@ rm -rf "$ESP"; mkdir -p "$ESP/EFI/BOOT"
 cp "$HERE/elynx.efi" "$ESP/EFI/BOOT/BOOTX64.EFI"
 cp "$CONF" "$ESP/EFI/BOOT/${CONFNAME:-elilo.conf}"
 while [ $# -ge 2 ]; do cp "$1" "$ESP/EFI/BOOT/$2"; shift 2; done
-cp /usr/share/qemu/edk2-i386-vars.fd "$WORK/vars.fd"
+# KEEPVARS=1 keeps the firmware variables (NVRAM) from the previous run
+[ -n "$KEEPVARS" ] && [ -f "$WORK/vars.fd" ] || cp /usr/share/qemu/edk2-i386-vars.fd "$WORK/vars.fd"
 rm -f "$WORK/serial.log"
 timeout "$SECS" qemu-system-x86_64 -enable-kvm -cpu host -m 2048 -machine q35 \
   -drive if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/qemu/edk2-x86_64-code.fd \

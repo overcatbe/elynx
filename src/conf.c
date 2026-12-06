@@ -67,6 +67,8 @@ set(el_conf_t *c, const CHAR16 *key, const CHAR16 *val, BOOLEAN has_val)
 	if (!el_icmp(key, L"label")) {
 		if (im) put(c, im->label, EL_LABEL_MAX, val, key);
 		else warn(c, L"label outside an image: ", val);
+	} else if (!el_icmp(key, L"fallback")) {
+		put(c, im ? im->fallback : c->fallback, EL_LABEL_MAX, val, key);
 	} else if (!el_icmp(key, L"description")) {
 		if (im) put(c, im->desc, 128, val, key);
 	} else if (!el_icmp(key, L"initrd")) {
@@ -224,4 +226,15 @@ el_conf_cmdline(const el_conf_t *c, INTN idx, const CHAR16 *kpath,
 	if (extra && extra[0])
 		ok = ok && el_cat(out, cap, L" ") && el_cat(out, cap, extra);
 	return ok;
+}
+
+/* the fallback for a booted label: its own fallback= wins over the global one */
+const CHAR16 *
+el_conf_fallback(const el_conf_t *c, const CHAR16 *label)
+{
+	INTN i = el_conf_find(c, label);
+
+	if (i >= 0 && c->img[i].fallback[0])
+		return c->img[i].fallback;
+	return c->fallback;
 }

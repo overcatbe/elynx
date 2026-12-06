@@ -169,8 +169,16 @@ el_boot(EFI_HANDLE self, const CHAR16 *kpath, const CHAR16 *ipath,
 	kli->LoadOptions = opts;
 	kli->LoadOptionsSize = (UINT32)optsize;
 
+	/*
+	 * Watchdog back on (5 minutes): if the hand-over hangs while the firmware
+	 * is still in charge, the machine resets and the fallback can step in.
+	 * ExitBootServices, done by the kernel, switches it off again.
+	 */
+	uefi_call_wrapper(BS->SetWatchdogTimer, 4, 300, 0, 0, NULL);
+
 	/* the kernel exits boot services itself; on success we never return */
 	st = uefi_call_wrapper(BS->StartImage, 3, kimg, NULL, NULL);
+	uefi_call_wrapper(BS->SetWatchdogTimer, 4, 0, 0, 0, NULL);
 	Print(L"The kernel returned: %r\n", st);
 	kimg = NULL;        /* StartImage unloads an image that exits */
 
