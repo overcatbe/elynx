@@ -57,6 +57,19 @@ then becomes the default. ELILO stays as it is the whole time.
    and `fallback=last`. **Never put elynx's own keys into an `elilo.conf`
    that ELILO still reads: ELILO stops at keys it does not know.**
 
+   | | only `elilo.conf` | own `elynx.conf` |
+   |---|---|---|
+   | entries, labels, `append`, `initrd`, `root`, `read-only` | yes | yes |
+   | prompt, countdown, TAB, typed options | yes | yes |
+   | `vga=` dropped | yes | yes |
+   | menu (`chooser=menu`) | no: ELILO does not know `menu`* | yes |
+   | fallback (`fallback=`) | no: ELILO does not know `fallback` | yes |
+   | ELILO still reads the same file | yes | ELILO keeps its own |
+
+   \* `chooser=textmenu` is ELILO's own key and elynx reads it as the menu
+   too, but ELILO would then show its old text menu, which needs a hand-made
+   screen file. With an `elynx.conf` that question does not come up.
+
 4. For the fallback (optional, recommended): let the booted system say "I am
    up". Add these two lines at the end of `/etc/rc.d/rc.local`:
 
