@@ -69,23 +69,62 @@ show_message(VOID)
 	FreePool(text);
 }
 
+static const CHAR16 *
+base_name(const CHAR16 *p)
+{
+	const CHAR16 *b = p;
+
+	for (; *p; p++)
+		if (*p == L'\\')
+			b = p + 1;
+	return b;
+}
+
 /*
- * ElynxPending still set = the last boot never reached the point where the
- * system deletes it.  Then the fallback becomes the default for this start
- * (the prompt and countdown stay, so another choice is still possible).
+ * ElynxPending gone   = the last boot was confirmed by the system: what was
+ *                       booted becomes the last working one (ElynxGood).
+ * ElynxPending there  = the last boot never finished.  fallback=last boots
+ *                       the last working one (same kernel, initrd, options);
+ *                       fallback=<label> boots that entry.  The prompt and
+ *                       countdown stay, so another choice is still possible.
  */
 static VOID
 check_last_boot(VOID)
 {
 	static CHAR16 last[EL_LABEL_MAX];
+	static el_rec_t good;
 	const CHAR16 *fb;
+	INTN i;
 
-	if (!el_pending_get(last, EL_LABEL_MAX))
+	if (!el_pending_get(last, EL_LABEL_MAX)) {
+		el_booted_confirm();
 		return;
+	}
+	/* it failed: forget it, it must never become the "good" one */
+	el_pending_clear();
+	el_booted_clear();
+
 	fb = el_conf_fallback(conf, last);
+	if (!el_icmp(fb, L"last")) {
+		if (!el_good_get(&good)) {
+			Print(L"The last boot of \"%s\" did not finish (no working boot known yet).\n", last);
+			return;
+		}
+		if (!el_file_exists(good.kpath) || (good.ipath[0] && !el_file_exists(good.ipath))) {
+			Print(L"The last boot of \"%s\" did not finish; the last working one (%s) is gone.\n",
+			      last, base_name(good.kpath));
+			return;
+		}
+		i = el_conf_add_last_good(conf, &good);
+		if (i < 0)
+			return;
+		Print(L"The last boot of \"%s\" did not finish: starting the last working one\n"
+		      L"  (%s, %s, label \"last-good\").\n", last, base_name(good.kpath), good.date);
+		el_cpy(conf->deflabel, EL_LABEL_MAX, L"last-good");
+		return;
+	}
 	if (!fb[0] || el_conf_find(conf, fb) < 0) {
 		Print(L"The last boot of \"%s\" did not finish (no fallback set).\n", last);
-		el_pending_clear();
 		return;
 	}
 	Print(L"The last boot of \"%s\" did not finish: falling back to \"%s\".\n", last, fb);
@@ -134,7 +173,7 @@ efi_main(EFI_HANDLE self, EFI_SYSTEM_TABLE *systab)
 	for (;;) {
 		INTN idx = el_choose(conf, after_error, extra, EL_CMD_MAX,
 		                     fname, EL_PATH_MAX);
-		const CHAR16 *kname, *iname;
+		const CHAR16 *kname, *iname, *label;
 
 		after_error = TRUE;   /* from now on always ask, never count down */
 		if (idx == EL_CHOOSE_FILE) {
@@ -163,10 +202,19 @@ efi_main(EFI_HANDLE self, EFI_SYSTEM_TABLE *systab)
 			continue;
 		}
 		/* remember what we boot: if it never finishes, the next start knows */
-		if (el_conf_fallback(conf, idx >= 0 ? conf->img[idx].label : fname)[0])
-			el_pending_set(idx >= 0 ? conf->img[idx].label : fname);
+		label = idx >= 0 ? conf->img[idx].label : fname;
+		if (el_conf_fallback(conf, label)[0]) {
+			/* the options without "BOOT_IMAGE=<kernel> ", as a literal */
+			static CHAR16 opts[EL_CMD_MAX + EL_PATH_MAX];
+
+			el_cpy(opts, EL_CMD_MAX + EL_PATH_MAX, cmd + 11 + el_len(kpath));
+			el_trim(opts);
+			el_booted_set(label, kpath, ipath, opts);
+			el_pending_set(label);
+		}
 		el_boot(self, kpath, ipath, cmd);
 		/* only here when it failed inside elynx: not a hang, forget it */
 		el_pending_clear();
+		el_booted_clear();
 	}
 }

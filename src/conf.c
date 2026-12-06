@@ -238,3 +238,26 @@ el_conf_fallback(const el_conf_t *c, const CHAR16 *label)
 		return c->img[i].fallback;
 	return c->fallback;
 }
+
+/*
+ * Add the last working boot as an entry of its own ("last-good"): exactly
+ * that kernel, initrd and option string, whatever the config says today.
+ */
+INTN
+el_conf_add_last_good(el_conf_t *c, const el_rec_t *r)
+{
+	el_image_t *im;
+
+	if (c->nimg >= EL_IMAGES_MAX)
+		return -1;
+	im = &c->img[c->nimg];
+	ZeroMem(im, sizeof *im);
+	if (!el_cpy(im->kname, EL_PATH_MAX, r->kpath) ||
+	    !el_cpy(im->initrd, EL_PATH_MAX, r->ipath) ||
+	    !el_cpy(im->literal, EL_CMD_MAX, r->opts))
+		return -1;
+	el_cpy(im->label, EL_LABEL_MAX, L"last-good");
+	el_cpy(im->desc, 128, r->date);
+	im->has_literal = TRUE;
+	return (INTN)c->nimg++;
+}

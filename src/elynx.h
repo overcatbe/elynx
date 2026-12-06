@@ -19,6 +19,7 @@
 #define EL_LABEL_MAX  64
 #define EL_IMAGES_MAX 64
 #define EL_WARN_MAX   8
+#define EL_REC_MAX    (EL_CMD_MAX + 2 * EL_PATH_MAX + 128)
 
 typedef struct {
 	CHAR16  kname[EL_PATH_MAX];
@@ -50,6 +51,12 @@ typedef struct {
 	UINTN      nwarn;
 } el_conf_t;
 
+/* one boot as remembered in NVRAM (state.c) */
+typedef struct {
+	CHAR16  buf[EL_REC_MAX];
+	CHAR16 *date, *label, *kpath, *ipath, *opts;
+} el_rec_t;
+
 /* str.c */
 UINTN   el_len(const CHAR16 *s);
 BOOLEAN el_cpy(CHAR16 *dst, UINTN cap, const CHAR16 *src);
@@ -69,6 +76,7 @@ BOOLEAN    el_file_exists(const CHAR16 *path);
 EFI_STATUS el_conf_parse(el_conf_t *c, const CHAR8 *text, UINTN size);
 INTN       el_conf_find(const el_conf_t *c, const CHAR16 *label);
 INTN       el_conf_default(const el_conf_t *c);
+INTN       el_conf_add_last_good(el_conf_t *c, const el_rec_t *r);
 const CHAR16 *el_conf_fallback(const el_conf_t *c, const CHAR16 *label);
 BOOLEAN    el_conf_cmdline(const el_conf_t *c, INTN idx, const CHAR16 *kpath,
                            const CHAR16 *extra, CHAR16 *out, UINTN cap);
@@ -82,6 +90,11 @@ INTN el_choose(const el_conf_t *c, BOOLEAN after_error,
 BOOLEAN    el_pending_get(CHAR16 *label, UINTN cap);
 EFI_STATUS el_pending_set(const CHAR16 *label);
 VOID       el_pending_clear(VOID);
+EFI_STATUS el_booted_set(const CHAR16 *label, const CHAR16 *kpath,
+                         const CHAR16 *ipath, const CHAR16 *opts);
+VOID       el_booted_clear(VOID);
+VOID       el_booted_confirm(VOID);
+BOOLEAN    el_good_get(el_rec_t *r);
 
 /* boot.c */
 EFI_STATUS el_boot(EFI_HANDLE self, const CHAR16 *kpath, const CHAR16 *ipath,

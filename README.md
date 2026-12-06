@@ -20,14 +20,23 @@ Kernel command line (the order ELILO used, so nothing looks different):
 `BOOT_IMAGE=<kernel>  <append> root=<root> ro <words typed at the prompt>`
 
 ## Fallback
-`fallback=<label>` (global, or per image: the image's own wins) turns it on.
-Before each boot elynx writes the EFI variable `ElynxPending` (the label it
-boots). The system deletes it once it is fully up. If it is still there at
-the next start, the last boot never finished: elynx says so and makes the
-fallback the default (prompt and countdown stay). A boot that fails inside
-elynx (file missing) is not counted. The watchdog is armed (5 minutes) just
-before the hand-over, so a hang while the firmware is in charge resets.
-Without `fallback=` nothing is written to NVRAM.
+`fallback=last` boots the **last working** boot again when the previous
+one never finished: exactly that kernel file, initrd and options, whatever
+the config says now (new kernels get new file names, so this is the old
+one that worked). `fallback=<label>` boots a fixed entry instead. Global,
+or per image (the image's own wins). Without `fallback=` nothing is
+written to NVRAM.
+
+How it knows (EFI variables, vendor GUID ca97568a-c864-4723-bbf1-86075c08c311):
+- before each boot: `ElynxPending` (the label) and `ElynxBooted` (date,
+  label, kernel, initrd, options);
+- the system deletes `ElynxPending` once it is fully up (rc.local, below);
+- next start, `ElynxPending` gone: `ElynxBooted` becomes `ElynxGood`;
+  still there: the boot failed, `ElynxGood` is offered as the entry
+  `last-good` and made the default. Prompt and countdown stay.
+A boot that fails inside elynx (file missing) is not counted. The watchdog
+is armed (5 minutes) just before the hand-over, so a hang while the
+firmware is still in charge resets the machine.
 
 Put `fallback=` in `elynx.conf`, never in an `elilo.conf` that ELILO still
 reads: ELILO stops at keys it does not know.
