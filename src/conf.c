@@ -39,6 +39,37 @@ is_keych(CHAR8 ch)
 	       (ch >= '0' && ch <= '9') || ch == '-' || ch == '_';
 }
 
+/*
+ * vga= is for the old BIOS boot path: the kernel's EFI stub never reads it,
+ * the kernel calls it unknown and hands it to init.  Dropped from config
+ * options (an elilo.conf usually has it); words typed at boot are left alone.
+ */
+static VOID
+drop_vga(CHAR16 *s)
+{
+	CHAR16 *r = s, *w = s;
+
+	while (*r) {
+		CHAR16 *word = r;
+		BOOLEAN vga;
+
+		while (*r == L' ')
+			r++;
+		word = r;
+		while (*r && *r != L' ')
+			r++;
+		vga = (r - word >= 4 && word[0] == L'v' && word[1] == L'g' &&
+		       word[2] == L'a' && word[3] == L'=');
+		if (!vga && r > word) {
+			if (w != s)
+				*w++ = L' ';
+			while (word < r)
+				*w++ = *word++;
+		}
+	}
+	*w = 0;
+}
+
 /* store a value, complain once if it is too long */
 static VOID
 put(el_conf_t *c, CHAR16 *dst, UINTN cap, const CHAR16 *val, const CHAR16 *key)
@@ -75,6 +106,7 @@ set(el_conf_t *c, const CHAR16 *key, const CHAR16 *val, BOOLEAN has_val)
 		put(c, im ? im->initrd : c->initrd, EL_PATH_MAX, val, key);
 	} else if (!el_icmp(key, L"append")) {
 		put(c, im ? im->append : c->append, EL_CMD_MAX, val, key);
+		drop_vga(im ? im->append : c->append);
 	} else if (!el_icmp(key, L"root")) {
 		put(c, im ? im->root : c->root, EL_PATH_MAX, val, key);
 	} else if (!el_icmp(key, L"read-only")) {
@@ -83,6 +115,7 @@ set(el_conf_t *c, const CHAR16 *key, const CHAR16 *val, BOOLEAN has_val)
 	} else if (!el_icmp(key, L"literal")) {
 		if (im) {
 			put(c, im->literal, EL_CMD_MAX, val, key);
+			drop_vga(im->literal);
 			im->has_literal = TRUE;
 		}
 	} else if (!el_icmp(key, L"default")) {
@@ -95,7 +128,9 @@ set(el_conf_t *c, const CHAR16 *key, const CHAR16 *val, BOOLEAN has_val)
 		c->timeout = number(val);
 	} else if (!el_icmp(key, L"message")) {
 		put(c, c->message, EL_PATH_MAX, val, key);
-	} else if (!el_icmp(key, L"chooser") || !el_icmp(key, L"verbose") ||
+	} else if (!el_icmp(key, L"chooser")) {
+		c->menu = !el_icmp(val, L"menu") || !el_icmp(val, L"textmenu");
+	} else if (!el_icmp(key, L"verbose") ||
 	           !el_icmp(key, L"debug") || !el_icmp(key, L"legacy-free") ||
 	           !el_icmp(key, L"text-mode") || !el_icmp(key, L"noedd30")) {
 		/* elilo options with no meaning here: accepted silently */

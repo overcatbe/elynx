@@ -14,7 +14,8 @@ The kernel then does the rest itself, so new kernels need nothing new here.
 `elynx.conf` beside the `.efi` is read first, else an existing `elilo.conf`.
 Keys: `image label initrd append root read-only literal description default
 fallback prompt delay timeout message` (global or per image).
-`chooser verbose debug legacy-free text-mode noedd30` are accepted and ignored.
+`chooser` picks menu or prompt; `verbose debug legacy-free text-mode noedd30`
+are accepted and ignored.
 
 Kernel command line (the order ELILO used, so nothing looks different):
 `BOOT_IMAGE=<kernel>  <append> root=<root> ro <words typed at the prompt>`
@@ -45,6 +46,20 @@ The system side, last line of `/etc/rc.d/rc.local` (Slackware):
 
     V=/sys/firmware/efi/efivars/ElynxPending-ca97568a-c864-4723-bbf1-86075c08c311
     [ -e $V ] && chattr -i $V && rm -f $V
+
+## Menu
+`chooser=menu` (or ELILO's name `textmenu`) shows a menu: every entry with
+its label and description (else the kernel file), the default marked `*`,
+a countdown (`timeout`, else `delay`, in tenths) that the first key stops.
+Up/Down, PgUp/PgDn, Home/End choose, Enter boots, `e` edits the options of
+the chosen entry for this one boot (Left/Right, Home/End, Del, Backspace;
+Enter boots, Esc goes back), `p` switches to the prompt. Notes (a boot that
+did not finish, config warnings) show above the list. `chooser=simple`
+keeps the plain prompt.
+
+`vga=` words are dropped from config options: the kernel's EFI stub never
+reads them (the kernel would call them unknown and pass them to init).
+Words typed or edited at boot are left alone.
 
 ## Prompt
 Enter boots the default, a label boots that entry, extra words are added to

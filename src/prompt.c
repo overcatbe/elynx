@@ -10,8 +10,8 @@
 #define LINE_MAX 1024
 
 /* Wait for a key, at most `tenths` (0 = forever). EFI_TIMEOUT if none came. */
-static EFI_STATUS
-get_key(UINTN tenths, EFI_INPUT_KEY *k)
+EFI_STATUS
+el_get_key(UINTN tenths, EFI_INPUT_KEY *k)
 {
 	EFI_EVENT ev[2];
 	UINTN n = 1, idx;
@@ -119,7 +119,7 @@ el_choose(const el_conf_t *c, BOOLEAN after_error,
 
 	if (!after_error && !c->prompt) {
 		/* no prompt: wait `delay` for any key, else boot the default */
-		if (!c->delay || get_key(c->delay, &k) == EFI_TIMEOUT)
+		if (!c->delay || el_get_key(c->delay, &k) == EFI_TIMEOUT)
 			return el_conf_default(c);
 		have_key = TRUE;
 	}
@@ -134,7 +134,7 @@ el_choose(const el_conf_t *c, BOOLEAN after_error,
 				have_key = FALSE;
 				st = EFI_SUCCESS;
 			} else {
-				st = get_key(wait, &k);
+				st = el_get_key(wait, &k);
 			}
 			if (st == EFI_TIMEOUT) {
 				idx = el_conf_default(c);

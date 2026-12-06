@@ -12,7 +12,7 @@
 #include <efilib.h>
 
 #define EL_NAME       L"elynx"
-#define EL_VERSION    L"0.1"
+#define EL_VERSION    L"0.2"
 
 #define EL_PATH_MAX   512
 #define EL_CMD_MAX    2048
@@ -44,6 +44,8 @@ typedef struct {
 	CHAR16     initrd[EL_PATH_MAX];
 	CHAR16     message[EL_PATH_MAX];
 	CHAR16     fallback[EL_LABEL_MAX];
+	BOOLEAN    menu;     /* chooser=menu / textmenu */
+	CHAR16     notice[256];  /* shown above the prompt or in the menu */
 	BOOLEAN    readonly;
 	el_image_t img[EL_IMAGES_MAX];
 	UINTN      nimg;
@@ -83,8 +85,14 @@ BOOLEAN    el_conf_cmdline(const el_conf_t *c, INTN idx, const CHAR16 *kpath,
 
 /* prompt.c */
 #define EL_CHOOSE_FILE (-2)
+EFI_STATUS el_get_key(UINTN tenths, EFI_INPUT_KEY *k);
 INTN el_choose(const el_conf_t *c, BOOLEAN after_error,
                CHAR16 *extra, UINTN extracap, CHAR16 *fname, UINTN fnamecap);
+
+/* menu.c: returns the image to boot; opts set = options edited with "e"
+ * (use them instead of the entry's); EL_CHOOSE_FILE etc. as el_choose */
+INTN el_menu(el_conf_t *c, BOOLEAN after_error, CHAR16 *opts, UINTN optscap,
+             CHAR16 *extra, UINTN extracap, CHAR16 *fname, UINTN fnamecap);
 
 /* state.c: what survives a reset (EFI variables) */
 BOOLEAN    el_pending_get(CHAR16 *label, UINTN cap);

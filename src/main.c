@@ -19,6 +19,15 @@ wait_any_key(VOID)
 	uefi_call_wrapper(ST->ConIn->ReadKeyStroke, 2, ST->ConIn, &k);
 }
 
+static VOID
+wait_key_only(VOID)
+{
+	EFI_INPUT_KEY k;
+
+	while (EFI_ERROR(el_get_key(0, &k)))
+		;
+}
+
 /* elynx.conf beside us wins, else elilo.conf */
 static EFI_STATUS
 load_conf(VOID)
@@ -107,27 +116,27 @@ check_last_boot(VOID)
 	fb = el_conf_fallback(conf, last);
 	if (!el_icmp(fb, L"last")) {
 		if (!el_good_get(&good)) {
-			Print(L"The last boot of \"%s\" did not finish (no working boot known yet).\n", last);
+			SPrint(conf->notice, sizeof conf->notice, L"The last boot of \"%s\" did not finish (no working boot known yet).", last);
 			return;
 		}
 		if (!el_file_exists(good.kpath) || (good.ipath[0] && !el_file_exists(good.ipath))) {
-			Print(L"The last boot of \"%s\" did not finish; the last working one (%s) is gone.\n",
+			SPrint(conf->notice, sizeof conf->notice, L"The last boot of \"%s\" did not finish; the last working one (%s) is gone.",
 			      last, base_name(good.kpath));
 			return;
 		}
 		i = el_conf_add_last_good(conf, &good);
 		if (i < 0)
 			return;
-		Print(L"The last boot of \"%s\" did not finish: starting the last working one\n"
-		      L"  (%s, %s, label \"last-good\").\n", last, base_name(good.kpath), good.date);
+		SPrint(conf->notice, sizeof conf->notice, L"The last boot of \"%s\" did not finish: starting the last working one "
+		       L"(%s, %s, label \"last-good\").", last, base_name(good.kpath), good.date);
 		el_cpy(conf->deflabel, EL_LABEL_MAX, L"last-good");
 		return;
 	}
 	if (!fb[0] || el_conf_find(conf, fb) < 0) {
-		Print(L"The last boot of \"%s\" did not finish (no fallback set).\n", last);
+		SPrint(conf->notice, sizeof conf->notice, L"The last boot of \"%s\" did not finish (no fallback set).", last);
 		return;
 	}
-	Print(L"The last boot of \"%s\" did not finish: falling back to \"%s\".\n", last, fb);
+	SPrint(conf->notice, sizeof conf->notice, L"The last boot of \"%s\" did not finish: falling back to \"%s\".", last, fb);
 	el_cpy(conf->deflabel, EL_LABEL_MAX, fb);
 }
 
@@ -137,7 +146,7 @@ efi_main(EFI_HANDLE self, EFI_SYSTEM_TABLE *systab)
 {
 	static CHAR16 extra[EL_CMD_MAX], fname[EL_PATH_MAX];
 	static CHAR16 kpath[EL_PATH_MAX], ipath[EL_PATH_MAX];
-	static CHAR16 cmd[EL_CMD_MAX + EL_PATH_MAX];
+	static CHAR16 cmd[EL_CMD_MAX + EL_PATH_MAX], edited[EL_CMD_MAX + EL_PATH_MAX];
 	BOOLEAN after_error = FALSE;
 	EFI_STATUS st;
 	UINTN i;
@@ -165,14 +174,24 @@ efi_main(EFI_HANDLE self, EFI_SYSTEM_TABLE *systab)
 		wait_any_key();
 		return st;
 	}
-	for (i = 0; i < conf->nwarn; i++)
-		Print(L"config: %s\n", conf->warn[i]);
 	check_last_boot();
-	show_message();
+	if (!conf->menu) {
+		for (i = 0; i < conf->nwarn; i++)
+			Print(L"config: %s\n", conf->warn[i]);
+		if (conf->notice[0])
+			Print(L"%s\n", conf->notice);
+		show_message();
+	}
 
 	for (;;) {
-		INTN idx = el_choose(conf, after_error, extra, EL_CMD_MAX,
-		                     fname, EL_PATH_MAX);
+		INTN idx;
+
+		edited[0] = 0;
+		if (conf->menu)
+			idx = el_menu(conf, after_error, edited, EL_CMD_MAX + EL_PATH_MAX,
+			              extra, EL_CMD_MAX, fname, EL_PATH_MAX);
+		else
+			idx = el_choose(conf, after_error, extra, EL_CMD_MAX, fname, EL_PATH_MAX);
 		const CHAR16 *kname, *iname, *label;
 
 		after_error = TRUE;   /* from now on always ask, never count down */
@@ -197,7 +216,16 @@ efi_main(EFI_HANDLE self, EFI_SYSTEM_TABLE *systab)
 			Print(L"No label or file \"%s\"\n", fname);
 			continue;
 		}
-		if (!el_conf_cmdline(conf, idx, kpath, extra, cmd, EL_CMD_MAX + EL_PATH_MAX)) {
+		if (edited[0]) {
+			/* options edited in the menu: exactly those, for this boot */
+			if (!el_cpy(cmd, EL_CMD_MAX + EL_PATH_MAX, L"BOOT_IMAGE=") ||
+			    !el_cat(cmd, EL_CMD_MAX + EL_PATH_MAX, kpath) ||
+			    !el_cat(cmd, EL_CMD_MAX + EL_PATH_MAX, L"  ") ||
+			    !el_cat(cmd, EL_CMD_MAX + EL_PATH_MAX, edited)) {
+				Print(L"Command line too long\n");
+				continue;
+			}
+		} else if (!el_conf_cmdline(conf, idx, kpath, extra, cmd, EL_CMD_MAX + EL_PATH_MAX)) {
 			Print(L"Command line too long\n");
 			continue;
 		}
@@ -216,5 +244,9 @@ efi_main(EFI_HANDLE self, EFI_SYSTEM_TABLE *systab)
 		/* only here when it failed inside elynx: not a hang, forget it */
 		el_pending_clear();
 		el_booted_clear();
+		if (conf->menu) {
+			Print(L"Press a key to go back to the menu.\n");
+			wait_key_only();
+		}
 	}
 }
