@@ -100,8 +100,33 @@ then becomes the default. ELILO stays as it is the whole time.
    cannot start, the firmware moves on to the next entry (ELILO) by itself;
    the firmware's boot menu at power-on also lists both.
 
-After a kernel update, copy the new kernel and initrd to the EFI partition and
-add an entry, as with ELILO.
+## After a kernel update (Slackware)
+
+Slackware's kernel packages run `geninitrd`, which builds the initrd and then
+runs every executable `*.sh` in `/etc/geninitrd.d/post-install/`. elynx's hook
+puts the new kernel in place there:
+
+    cp tools/elynx-kernel-hook.sh /etc/geninitrd.d/post-install/elynx.sh
+    chmod 755 /etc/geninitrd.d/post-install/elynx.sh
+
+On every kernel install it copies `/boot/vmlinuz-<version>` and
+`/boot/initrd-<version>.img` next to `elynx.efi` as `vmlinuz-738` and
+`initrd-738.gz` (for 7.3.8), checked byte for byte. In `elynx.conf` the entry
+labelled `new` becomes the new kernel with the same options, and the previous
+one keeps its own entry, labelled by its version (`737`). A kernel already
+listed is left alone, nothing is ever deleted, and a machine without an
+`elynx.conf` is not touched. Settings in `/etc/default/elynx`: `ELYNX_DIR`
+(default `/boot/efi/EFI/Slackware`), `ELYNX_NEW` (default `new`). It can also
+be run by hand: `KERNEL_VERSION=7.3.8 /etc/geninitrd.d/post-install/elynx.sh`.
+
+For a good initrd every time, give `geninitrd` your own `/etc/mkinitrd.conf`
+(without it, Slackware guesses the options and adds LVM and RAID support).
+Note: mkinitrd switches LVM and RAID on for *any* value there, even `"0"`;
+leave them out to keep them off. Add `MICROCODE_ARCH=/boot/amd-ucode.img` (or
+the Intel one) for early microcode.
+
+On other distributions, copy the kernel and initrd to the EFI partition and
+add an entry by hand, as with ELILO (a hook for them is not written yet).
 
 ## Example elynx.conf
 
