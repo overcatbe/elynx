@@ -1,5 +1,5 @@
-# slynxlilo - build with gnu-efi (Slackware: d/gnu-efi)
-NAME     ?= slynxlilo
+# elynx - build with gnu-efi (Slackware: d/gnu-efi)
+NAME     ?= elynx
 EFIINC   ?= /usr/include/efi
 EFILIB   ?= /usr/lib64
 GNUEFI   ?= /usr/lib64/gnuefi
@@ -20,7 +20,7 @@ OBJ = $(SRC:.c=.o)
 
 all: $(NAME).efi
 
-src/%.o: src/%.c src/slynxlilo.h
+src/%.o: src/%.c src/elynx.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(NAME).so: $(OBJ)

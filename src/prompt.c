@@ -1,15 +1,11 @@
 /*
- * slynxlilo - the boot prompt.
+ * elynx - the boot prompt: Enter = default, a label = that entry, extra
+ * words are added to its options, TAB lists labels or shows a command line.
  *
  * Copyright (C) 2026 overcatbe
  * SPDX-License-Identifier: GPL-3.0-or-later
- *
- * Behaves like ELILO 3.16's simple chooser (choosers/simple.c,
- * GPL-2.0-or-later, see CREDITS): Enter = default, a label = that entry,
- * extra words are added to its options, TAB lists labels or shows the
- * command line of one.  New code.
  */
-#include "slynxlilo.h"
+#include "elynx.h"
 
 #define LINE_MAX 1024
 
@@ -48,9 +44,9 @@ get_key(UINTN tenths, EFI_INPUT_KEY *k)
 }
 
 static VOID
-list_labels(const sl_conf_t *c)
+list_labels(const el_conf_t *c)
 {
-	INTN d = sl_conf_default(c);
+	INTN d = el_conf_default(c);
 	UINTN i;
 
 	Print(L"\n");
@@ -63,10 +59,10 @@ list_labels(const sl_conf_t *c)
 }
 
 static VOID
-show_label(const sl_conf_t *c, const CHAR16 *word)
+show_label(const el_conf_t *c, const CHAR16 *word)
 {
-	static CHAR16 kpath[SL_PATH_MAX], cmd[SL_CMD_MAX + SL_PATH_MAX];
-	INTN i = sl_conf_find(c, word);
+	static CHAR16 kpath[EL_PATH_MAX], cmd[EL_CMD_MAX + EL_PATH_MAX];
+	INTN i = el_conf_find(c, word);
 
 	Print(L"\n");
 	if (i < 0) {
@@ -75,8 +71,8 @@ show_label(const sl_conf_t *c, const CHAR16 *word)
 	}
 	if (c->img[i].desc[0])
 		Print(L"desc   : %s\n", c->img[i].desc);
-	if (!sl_make_path(c->img[i].kname, kpath, SL_PATH_MAX) ||
-	    !sl_conf_cmdline(c, i, kpath, NULL, cmd, SL_CMD_MAX + SL_PATH_MAX)) {
+	if (!el_make_path(c->img[i].kname, kpath, EL_PATH_MAX) ||
+	    !el_conf_cmdline(c, i, kpath, NULL, cmd, EL_CMD_MAX + EL_PATH_MAX)) {
 		Print(L"cmdline: (too long)\n");
 		return;
 	}
@@ -91,28 +87,28 @@ split(CHAR16 *line, CHAR16 *first, UINTN fcap, CHAR16 *rest, UINTN rcap)
 {
 	UINTN i = 0, f = 0;
 
-	sl_trim(line);
+	el_trim(line);
 	while (line[i] && line[i] != L' ' && line[i] != L'\t') {
 		if (f < fcap - 1)
 			first[f++] = line[i];
 		i++;
 	}
 	first[f] = 0;
-	sl_cpy(rest, rcap, line + i);
-	sl_trim(rest);
+	el_cpy(rest, rcap, line + i);
+	el_trim(rest);
 }
 
 /*
- * Returns the image index to boot, or SL_CHOOSE_FILE with fname set when
- * the first word is not a label (elilo boots it as a kernel file).
+ * Returns the image index to boot, or EL_CHOOSE_FILE with fname set when
+ * the first word is not a label (it is then tried as a kernel file name).
  * after_error: a boot just failed: always ask, never count down.
  */
 INTN
-sl_choose(const sl_conf_t *c, BOOLEAN after_error,
+el_choose(const el_conf_t *c, BOOLEAN after_error,
           CHAR16 *extra, UINTN extracap, CHAR16 *fname, UINTN fnamecap)
 {
 	static CHAR16 line[LINE_MAX];
-	CHAR16 first[SL_PATH_MAX];
+	CHAR16 first[EL_PATH_MAX];
 	EFI_INPUT_KEY k;
 	UINTN len = 0, wait;
 	BOOLEAN have_key = FALSE;
@@ -124,7 +120,7 @@ sl_choose(const sl_conf_t *c, BOOLEAN after_error,
 	if (!after_error && !c->prompt) {
 		/* no prompt: wait `delay` for any key, else boot the default */
 		if (!c->delay || get_key(c->delay, &k) == EFI_TIMEOUT)
-			return sl_conf_default(c);
+			return el_conf_default(c);
 		have_key = TRUE;
 	}
 
@@ -132,7 +128,7 @@ sl_choose(const sl_conf_t *c, BOOLEAN after_error,
 	for (;;) {
 		line[0] = 0;
 		len = 0;
-		Print(L"%s boot: ", SL_NAME);
+		Print(L"%s boot: ", EL_NAME);
 		for (;;) {
 			if (have_key) {
 				have_key = FALSE;
@@ -141,7 +137,7 @@ sl_choose(const sl_conf_t *c, BOOLEAN after_error,
 				st = get_key(wait, &k);
 			}
 			if (st == EFI_TIMEOUT) {
-				idx = sl_conf_default(c);
+				idx = el_conf_default(c);
 				Print(L"%s\n", idx >= 0 ? c->img[idx].label : L"");
 				return idx;
 			}
@@ -171,13 +167,13 @@ sl_choose(const sl_conf_t *c, BOOLEAN after_error,
 			if (k.UnicodeChar == CHAR_TAB) {
 				CHAR16 rest[8];
 
-				split(line, first, SL_PATH_MAX, rest, 8);
+				split(line, first, EL_PATH_MAX, rest, 8);
 				if (first[0])
 					show_label(c, first);
 				else
 					list_labels(c);
-				Print(L"%s boot: %s", SL_NAME, line);
-				len = sl_len(line);
+				Print(L"%s boot: %s", EL_NAME, line);
+				len = el_len(line);
 				continue;
 			}
 			if (k.UnicodeChar >= 0x20 && len < LINE_MAX - 1) {
@@ -189,13 +185,13 @@ sl_choose(const sl_conf_t *c, BOOLEAN after_error,
 			}
 		}
 
-		split(line, first, SL_PATH_MAX, extra, extracap);
+		split(line, first, EL_PATH_MAX, extra, extracap);
 		if (!first[0])
-			return sl_conf_default(c);
-		idx = sl_conf_find(c, first);
+			return el_conf_default(c);
+		idx = el_conf_find(c, first);
 		if (idx >= 0)
 			return idx;
-		sl_cpy(fname, fnamecap, first);
-		return SL_CHOOSE_FILE;
+		el_cpy(fname, fnamecap, first);
+		return EL_CHOOSE_FILE;
 	}
 }

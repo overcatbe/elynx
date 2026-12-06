@@ -1,12 +1,12 @@
 /*
- * slynxlilo - entry point.
+ * elynx - entry point.
  *
  * Copyright (C) 2026 overcatbe
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "slynxlilo.h"
+#include "elynx.h"
 
-static sl_conf_t *conf;
+static el_conf_t *conf;
 
 static VOID
 wait_any_key(VOID)
@@ -19,44 +19,44 @@ wait_any_key(VOID)
 	uefi_call_wrapper(ST->ConIn->ReadKeyStroke, 2, ST->ConIn, &k);
 }
 
-/* slynxlilo.conf beside us wins, else elilo.conf */
+/* elynx.conf beside us wins, else elilo.conf */
 static EFI_STATUS
 load_conf(VOID)
 {
-	static const CHAR16 *names[] = { L"slynxlilo.conf", L"elilo.conf" };
-	CHAR16 path[SL_PATH_MAX];
+	static const CHAR16 *names[] = { L"elynx.conf", L"elilo.conf" };
+	CHAR16 path[EL_PATH_MAX];
 	VOID *text;
 	UINTN size, i;
 	EFI_STATUS st = EFI_NOT_FOUND;
 
 	for (i = 0; i < sizeof names / sizeof names[0]; i++) {
-		if (!sl_make_path(names[i], path, SL_PATH_MAX) || !sl_file_exists(path))
+		if (!el_make_path(names[i], path, EL_PATH_MAX) || !el_file_exists(path))
 			continue;
-		st = sl_read_file(path, &text, &size, FALSE);
+		st = el_read_file(path, &text, &size, FALSE);
 		if (EFI_ERROR(st)) {
 			Print(L"Cannot read %s: %r\n", path, st);
 			return st;
 		}
-		st = sl_conf_parse(conf, text, size);
+		st = el_conf_parse(conf, text, size);
 		FreePool(text);
 		if (EFI_ERROR(st))
 			Print(L"%s has no image= entries\n", path);
 		return st;
 	}
-	Print(L"No slynxlilo.conf or elilo.conf in %s\n", sl_dir());
+	Print(L"No elynx.conf or elilo.conf in %s\n", el_dir());
 	return st;
 }
 
 static VOID
 show_message(VOID)
 {
-	CHAR16 path[SL_PATH_MAX];
+	CHAR16 path[EL_PATH_MAX];
 	CHAR8 *text;
 	UINTN size, i;
 
-	if (!conf->message[0] || !sl_make_path(conf->message, path, SL_PATH_MAX))
+	if (!conf->message[0] || !el_make_path(conf->message, path, EL_PATH_MAX))
 		return;
-	if (EFI_ERROR(sl_read_file(path, (VOID **)&text, &size, FALSE)))
+	if (EFI_ERROR(el_read_file(path, (VOID **)&text, &size, FALSE)))
 		return;
 	for (i = 0; i < size; i++) {
 		CHAR16 ch[2] = { (CHAR16)text[i], 0 };
@@ -73,9 +73,9 @@ show_message(VOID)
 EFI_STATUS
 efi_main(EFI_HANDLE self, EFI_SYSTEM_TABLE *systab)
 {
-	static CHAR16 extra[SL_CMD_MAX], fname[SL_PATH_MAX];
-	static CHAR16 kpath[SL_PATH_MAX], ipath[SL_PATH_MAX];
-	static CHAR16 cmd[SL_CMD_MAX + SL_PATH_MAX];
+	static CHAR16 extra[EL_CMD_MAX], fname[EL_PATH_MAX];
+	static CHAR16 kpath[EL_PATH_MAX], ipath[EL_PATH_MAX];
+	static CHAR16 cmd[EL_CMD_MAX + EL_PATH_MAX];
 	BOOLEAN after_error = FALSE;
 	EFI_STATUS st;
 	UINTN i;
@@ -84,9 +84,9 @@ efi_main(EFI_HANDLE self, EFI_SYSTEM_TABLE *systab)
 	/* the boot manager arms a 5 minute watchdog; we may wait at the prompt */
 	uefi_call_wrapper(BS->SetWatchdogTimer, 4, 0, 0, 0, NULL);
 
-	Print(L"%s %s\n", SL_NAME, SL_VERSION);
+	Print(L"%s %s\n", EL_NAME, EL_VERSION);
 
-	st = sl_fs_init(self);
+	st = el_fs_init(self);
 	if (EFI_ERROR(st)) {
 		Print(L"Cannot open the partition we started from: %r\n", st);
 		wait_any_key();
@@ -104,16 +104,16 @@ efi_main(EFI_HANDLE self, EFI_SYSTEM_TABLE *systab)
 		return st;
 	}
 	for (i = 0; i < conf->nwarn; i++)
-		Print(L"elilo.conf: %s\n", conf->warn[i]);
+		Print(L"config: %s\n", conf->warn[i]);
 	show_message();
 
 	for (;;) {
-		INTN idx = sl_choose(conf, after_error, extra, SL_CMD_MAX,
-		                     fname, SL_PATH_MAX);
+		INTN idx = el_choose(conf, after_error, extra, EL_CMD_MAX,
+		                     fname, EL_PATH_MAX);
 		const CHAR16 *kname, *iname;
 
 		after_error = TRUE;   /* from now on always ask, never count down */
-		if (idx == SL_CHOOSE_FILE) {
+		if (idx == EL_CHOOSE_FILE) {
 			kname = fname;
 			iname = conf->initrd;
 		} else if (idx >= 0) {
@@ -123,22 +123,22 @@ efi_main(EFI_HANDLE self, EFI_SYSTEM_TABLE *systab)
 			Print(L"Nothing to boot\n");
 			continue;
 		}
-		if (!sl_make_path(kname, kpath, SL_PATH_MAX) ||
-		    (iname[0] && !sl_make_path(iname, ipath, SL_PATH_MAX))) {
+		if (!el_make_path(kname, kpath, EL_PATH_MAX) ||
+		    (iname[0] && !el_make_path(iname, ipath, EL_PATH_MAX))) {
 			Print(L"Path too long\n");
 			continue;
 		}
 		if (!iname[0])
 			ipath[0] = 0;
-		if (idx == SL_CHOOSE_FILE && !sl_file_exists(kpath)) {
+		if (idx == EL_CHOOSE_FILE && !el_file_exists(kpath)) {
 			Print(L"No label or file \"%s\"\n", fname);
 			continue;
 		}
-		if (!sl_conf_cmdline(conf, idx, kpath, extra, cmd, SL_CMD_MAX + SL_PATH_MAX)) {
+		if (!el_conf_cmdline(conf, idx, kpath, extra, cmd, EL_CMD_MAX + EL_PATH_MAX)) {
 			Print(L"Command line too long\n");
 			continue;
 		}
-		sl_boot(self, kpath, ipath, cmd);
+		el_boot(self, kpath, ipath, cmd);
 		/* only here when it failed: back to the prompt */
 	}
 }

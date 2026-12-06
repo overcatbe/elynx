@@ -1,35 +1,12 @@
-slynxlilo is new code, but it is modelled on ELILO, the EFI Linux boot
-loader, whose config file it reads and whose prompt it imitates.
+elynx is new code, written from scratch.
 
-ELILO 3.16
-  Stephane Eranian (Hewlett-Packard), later Jason Fleischli and others
-  Copyright (C) 1999-2003 Hewlett-Packard Co.
-  Copyright (C) 1999-2000 VA Linux Systems
-  Copyright (C) 2006-2009 Intel Corporation
-  Licence: GNU GPL version 2 or (at your option) any later version
-  https://sourceforge.net/projects/elilo/
+Inspired by ELILO, the EFI Linux boot loader (Hewlett-Packard, Intel;
+https://sourceforge.net/projects/elilo/), whose simple one-file, one-config,
+one-prompt way of booting it carries on. elynx reads an existing elilo.conf
+so ELILO users can switch without retyping anything.
 
-  Read as the reference, as packaged by Slackware:
-  slackware64-current/source/a/elilo/
-    elilo-3.16-all.tar.xz
-      sha256 7902a56d9ca69a5ff4d15aeda46c427e31f03ed4fd09368c076f0e0deb17f8e9
-    elilo-3.16-source.tar.gz (inside it)
-      sha256 8d2896738a0c31b84f87c953a5642d60c316d6852d199dba268754f1f765e348
-    elilo.double.kernel.size.limit.diff.gz
-      sha256 485ff1423fce45077c93934ae6ab79d156ff6a4e25d301476599ab1c78973d43
-    elilo.zeroes.cc_blob_address.diff.gz
-      sha256 7ece1cffc9c3ec23392f2b4cb75576f3bdd73a3fd4a7a121a372a1b070ea179c
+Built with gnu-efi (https://github.com/ncroxon/gnu-efi), used under its
+BSD-3-Clause terms (it is GPL-2.0-or-later OR BSD-3-Clause).
 
-  Taken from ELILO (behaviour, not code):
-  - the elilo.conf keys and their meaning (config.c)
-  - the kernel command line order: BOOT_IMAGE=, append (image wins over
-    global), root=, ro, then words typed at the prompt (config.c
-    find_label, choosers/simple.c)
-  - the simple prompt: Enter, labels, TAB, typed options added (simple.c)
-
-The Linux kernel's EFI stub (drivers/firmware/efi/libstub, GPL-2.0)
-  defines the initrd hand-over this loader serves: LoadFile2 on the
-  LINUX_EFI_INITRD_MEDIA_GUID vendor device path.
-
-gnu-efi (https://github.com/ncroxon/gnu-efi), GPL-2.0-or-later OR BSD-3-Clause
-  the EFI headers, library and start-up code slynxlilo is built with.
+The initrd hand-over follows the Linux kernel's EFI stub interface
+(LoadFile2 on the LINUX_EFI_INITRD_MEDIA_GUID vendor device path).

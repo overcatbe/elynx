@@ -1,18 +1,18 @@
 /*
- * slynxlilo - start Linux through its own EFI stub.
+ * elynx - start Linux through its own EFI stub.
  *
  * Copyright (C) 2026 overcatbe
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
- * Unlike ELILO we do not build boot_params, an E820 map or screen_info
- * ourselves.  The kernel image is a PE/COFF EFI program (CONFIG_EFI_STUB):
+ * elynx does not build boot_params, an E820 map or screen_info
+ * itself.  The kernel image is a PE/COFF EFI program (CONFIG_EFI_STUB):
  * the firmware loads it, the command line goes in as its LoadOptions and
  * the initrd is offered through the LoadFile2 protocol on the
  * LINUX_EFI_INITRD_MEDIA_GUID vendor device path, which the kernel's stub
  * asks for (drivers/firmware/efi/libstub, efi_load_initrd_dev_path,
- * Linux 5.8 and later).  The stub then does everything elilo used to do.
+ * Linux 5.8 and later).  The stub does all of that itself.
  */
-#include "slynxlilo.h"
+#include "elynx.h"
 
 #define LINUX_EFI_INITRD_MEDIA_GUID \
 	{ 0x5568e427, 0x68fc, 0x4f3d, { 0xac, 0x74, 0xca, 0x55, 0x52, 0x31, 0xcc, 0x68 } }
@@ -108,7 +108,7 @@ base_name(const CHAR16 *p)
 
 /* Only comes back when something failed; the caller shows the prompt again. */
 EFI_STATUS
-sl_boot(EFI_HANDLE self, const CHAR16 *kpath, const CHAR16 *ipath,
+el_boot(EFI_HANDLE self, const CHAR16 *kpath, const CHAR16 *ipath,
         const CHAR16 *cmdline)
 {
 	EFI_DEVICE_PATH *kdp = NULL;
@@ -120,14 +120,14 @@ sl_boot(EFI_HANDLE self, const CHAR16 *kpath, const CHAR16 *ipath,
 	EFI_STATUS st;
 
 	Print(L"Loading kernel %s...", base_name(kpath));
-	st = sl_read_file(kpath, &kbuf, &ksize, TRUE);
+	st = el_read_file(kpath, &kbuf, &ksize, TRUE);
 	if (EFI_ERROR(st)) {
 		Print(L" failed: %r\n", st);
 		return st;
 	}
 	Print(L" done\n");
 
-	kdp = FileDevicePath(sl_device(), (CHAR16 *)kpath);
+	kdp = FileDevicePath(el_device(), (CHAR16 *)kpath);
 	st = uefi_call_wrapper(BS->LoadImage, 6, FALSE, self, kdp, kbuf, ksize, &kimg);
 	FreePool(kbuf);
 	if (kdp)
@@ -142,7 +142,7 @@ sl_boot(EFI_HANDLE self, const CHAR16 *kpath, const CHAR16 *ipath,
 
 	if (ipath && ipath[0]) {
 		Print(L"Loading initrd %s...", base_name(ipath));
-		st = sl_read_file(ipath, &initrd_buf, &initrd_size, TRUE);
+		st = el_read_file(ipath, &initrd_buf, &initrd_size, TRUE);
 		if (EFI_ERROR(st)) {
 			Print(L" failed: %r\n", st);
 			goto fail;
@@ -159,7 +159,7 @@ sl_boot(EFI_HANDLE self, const CHAR16 *kpath, const CHAR16 *ipath,
 	                       (VOID **)&kli);
 	if (EFI_ERROR(st))
 		goto fail;
-	optsize = (sl_len(cmdline) + 1) * sizeof(CHAR16);
+	optsize = (el_len(cmdline) + 1) * sizeof(CHAR16);
 	opts = AllocatePool(optsize);
 	if (!opts) {
 		st = EFI_OUT_OF_RESOURCES;

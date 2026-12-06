@@ -1,0 +1,82 @@
+/*
+ * elynx - a small UEFI boot loader for Linux. Starts the kernel through
+ * its own EFI stub; reads elynx.conf, or an existing elilo.conf.
+ *
+ * Copyright (C) 2026 overcatbe
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#ifndef ELYNX_H
+#define ELYNX_H
+
+#include <efi.h>
+#include <efilib.h>
+
+#define EL_NAME       L"elynx"
+#define EL_VERSION    L"0.1"
+
+#define EL_PATH_MAX   512
+#define EL_CMD_MAX    2048
+#define EL_LABEL_MAX  64
+#define EL_IMAGES_MAX 64
+#define EL_WARN_MAX   8
+
+typedef struct {
+	CHAR16  kname[EL_PATH_MAX];
+	CHAR16  label[EL_LABEL_MAX];
+	CHAR16  initrd[EL_PATH_MAX];
+	CHAR16  append[EL_CMD_MAX];
+	CHAR16  literal[EL_CMD_MAX];
+	CHAR16  root[EL_PATH_MAX];
+	CHAR16  desc[128];
+	BOOLEAN readonly;
+	BOOLEAN has_literal;
+} el_image_t;
+
+typedef struct {
+	BOOLEAN    prompt;
+	UINTN      delay;    /* tenths of a second, used without prompt */
+	UINTN      timeout;  /* tenths of a second, used at the prompt */
+	CHAR16     deflabel[EL_LABEL_MAX];
+	CHAR16     append[EL_CMD_MAX];
+	CHAR16     root[EL_PATH_MAX];
+	CHAR16     initrd[EL_PATH_MAX];
+	CHAR16     message[EL_PATH_MAX];
+	BOOLEAN    readonly;
+	el_image_t img[EL_IMAGES_MAX];
+	UINTN      nimg;
+	CHAR16     warn[EL_WARN_MAX][96];
+	UINTN      nwarn;
+} el_conf_t;
+
+/* str.c */
+UINTN   el_len(const CHAR16 *s);
+BOOLEAN el_cpy(CHAR16 *dst, UINTN cap, const CHAR16 *src);
+BOOLEAN el_cat(CHAR16 *dst, UINTN cap, const CHAR16 *src);
+INTN    el_icmp(const CHAR16 *a, const CHAR16 *b);
+VOID    el_trim(CHAR16 *s);
+
+/* file.c */
+EFI_STATUS el_fs_init(EFI_HANDLE self);
+const CHAR16 *el_dir(VOID);
+EFI_HANDLE el_device(VOID);
+BOOLEAN    el_make_path(const CHAR16 *name, CHAR16 *out, UINTN cap);
+EFI_STATUS el_read_file(const CHAR16 *path, VOID **buf, UINTN *size, BOOLEAN dots);
+BOOLEAN    el_file_exists(const CHAR16 *path);
+
+/* conf.c */
+EFI_STATUS el_conf_parse(el_conf_t *c, const CHAR8 *text, UINTN size);
+INTN       el_conf_find(const el_conf_t *c, const CHAR16 *label);
+INTN       el_conf_default(const el_conf_t *c);
+BOOLEAN    el_conf_cmdline(const el_conf_t *c, INTN idx, const CHAR16 *kpath,
+                           const CHAR16 *extra, CHAR16 *out, UINTN cap);
+
+/* prompt.c */
+#define EL_CHOOSE_FILE (-2)
+INTN el_choose(const el_conf_t *c, BOOLEAN after_error,
+               CHAR16 *extra, UINTN extracap, CHAR16 *fname, UINTN fnamecap);
+
+/* boot.c */
+EFI_STATUS el_boot(EFI_HANDLE self, const CHAR16 *kpath, const CHAR16 *ipath,
+                   const CHAR16 *cmdline);
+
+#endif
