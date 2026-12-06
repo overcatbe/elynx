@@ -1,0 +1,6 @@
+-std=gnu11
+-I/usr/include/efi
+-I/usr/include/efi/x86_64
+-ffreestanding
+-fshort-wchar
+-DGNU_EFI_USE_MS_ABI
